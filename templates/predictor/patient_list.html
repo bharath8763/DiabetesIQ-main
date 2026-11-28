@@ -1,0 +1,159 @@
+{% extends 'base.html' %}
+{% block title %}Patients — DiabetIQ{% endblock %}
+
+{% block content %}
+<div class="container">
+
+    <div style="padding:2rem 0 1.5rem; display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:1rem;">
+        <div>
+            <h1 class="page-title">👥 Your Patients</h1>
+            <p class="page-subtitle">{{ patients.count }} patient{{ patients.count|pluralize }} under your care</p>
+        </div>
+        <a href="{% url 'predict' %}" class="btn btn-primary">
+            <i class="fas fa-user-plus"></i> Add New Patient
+        </a>
+    </div>
+
+    {% if patients %}
+
+    <!-- Search bar -->
+    <div style="margin-bottom:1.5rem;">
+        <input type="text" id="search-input" class="form-control"
+               placeholder="🔍 Search patients by name..."
+               style="max-width:400px;"
+               oninput="filterPatients(this.value)"/>
+    </div>
+
+    <!-- Stats row -->
+    <div class="grid-3" style="margin-bottom:2rem;">
+        <div class="stat-card">
+            <div class="stat-icon" style="background:rgba(0,212,255,0.15);">
+                <i class="fas fa-users" style="color:var(--electric-blue);"></i>
+            </div>
+            <div>
+                <div class="stat-value" style="color:var(--electric-blue);">{{ patients.count }}</div>
+                <div class="stat-label">Total Patients</div>
+            </div>
+        </div>
+        <div class="stat-card">
+            <div class="stat-icon" style="background:rgba(247,37,133,0.15);">
+                <i class="fas fa-exclamation-triangle" style="color:var(--hot-pink);"></i>
+            </div>
+            <div>
+                <div class="stat-value" style="color:var(--hot-pink);" id="high-risk-count">—</div>
+                <div class="stat-label">High Risk Patients</div>
+            </div>
+        </div>
+        <div class="stat-card">
+            <div class="stat-icon" style="background:rgba(6,255,165,0.15);">
+                <i class="fas fa-check-circle" style="color:var(--bright-green);"></i>
+            </div>
+            <div>
+                <div class="stat-value" style="color:var(--bright-green);" id="low-risk-count">—</div>
+                <div class="stat-label">Low Risk Patients</div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Patient grid -->
+    <div id="patient-grid" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:1.2rem;margin-bottom:3rem;">
+        {% for patient in patients %}
+        {% with latest=patient.predictions.first %}
+        <a href="{% url 'patient_detail' patient.pk %}" style="text-decoration:none;"
+           data-name="{{ patient.name|lower }}"
+           data-risk="{% if latest %}{{ latest.risk_category }}{% else %}none{% endif %}">
+            <div class="card" style="cursor:pointer;transition:all 0.2s;"
+                 onmouseover="this.style.borderColor='var(--electric-blue)';this.style.transform='translateY(-3px)'"
+                 onmouseout="this.style.borderColor='rgba(0,212,255,0.15)';this.style.transform='translateY(0)'">
+
+                <div style="display:flex;align-items:center;gap:1rem;margin-bottom:1rem;">
+                    <div style="width:48px;height:48px;border-radius:50%;
+                        background:linear-gradient(135deg,var(--electric-blue),var(--vivid-purple));
+                        display:flex;align-items:center;justify-content:center;
+                        font-weight:800;font-size:1.1rem;flex-shrink:0;">
+                        {{ patient.name|first|upper }}
+                    </div>
+                    <div style="flex:1;">
+                        <div style="font-weight:700;font-size:1rem;">{{ patient.name }}</div>
+                        <div style="font-size:0.78rem;color:var(--text-secondary);">
+                            {{ patient.get_sex_display }} · {{ patient.predictions.count }} prediction{{ patient.predictions.count|pluralize }}
+                        </div>
+                    </div>
+                    {% if latest %}
+                    <span class="risk-badge risk-{{ latest.risk_category }}">{{ latest.risk_category }}</span>
+                    {% else %}
+                    <span class="risk-badge" style="background:rgba(255,255,255,0.05);color:var(--text-secondary);border:1px solid var(--border);">No data</span>
+                    {% endif %}
+                </div>
+
+                {% if latest %}
+                <div style="background:var(--bg-card2);border-radius:10px;padding:0.8rem;">
+                    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:0.5rem;">
+                        <span style="font-size:0.78rem;color:var(--text-secondary);">Latest Risk Score</span>
+                        <span style="font-weight:700;font-size:0.95rem;
+                            color:{% if latest.risk_category == 'High' %}var(--hot-pink){% elif latest.risk_category == 'Medium' %}var(--yellow){% else %}var(--bright-green){% endif %};">
+                            {{ latest.risk_score|floatformat:2 }}
+                        </span>
+                    </div>
+                    <div class="progress-bar-wrap">
+                        <div class="progress-bar-fill" style="
+                            width:{% widthratio latest.risk_score 1 100 %}%;
+                            background:{% if latest.risk_category == 'High' %}linear-gradient(90deg,var(--orange),var(--hot-pink)){% elif latest.risk_category == 'Medium' %}linear-gradient(90deg,var(--yellow),var(--orange)){% else %}linear-gradient(90deg,var(--bright-green),var(--electric-blue)){% endif %};">
+                        </div>
+                    </div>
+                    <div style="font-size:0.75rem;color:var(--text-secondary);margin-top:0.4rem;">
+                        {{ latest.created_at|date:"d M Y" }} · {{ latest.get_model_used_display }}
+                    </div>
+                </div>
+                {% else %}
+                <div style="text-align:center;padding:1rem;color:var(--text-secondary);font-size:0.85rem;">
+                    No predictions yet
+                </div>
+                {% endif %}
+
+            </div>
+        </a>
+        {% endwith %}
+        {% endfor %}
+    </div>
+
+    {% else %}
+    <div class="card" style="text-align:center;padding:4rem 2rem;">
+        <div style="font-size:4rem;margin-bottom:1rem;">👥</div>
+        <h2 style="font-weight:700;margin-bottom:0.5rem;">No Patients Yet</h2>
+        <p style="color:var(--text-secondary);margin-bottom:1.5rem;">Add your first patient by running a prediction.</p>
+        <a href="{% url 'predict' %}" class="btn btn-primary">
+            <i class="fas fa-user-plus"></i> Add First Patient
+        </a>
+    </div>
+    {% endif %}
+
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+// Search filter
+function filterPatients(query) {
+    const q = query.toLowerCase();
+    document.querySelectorAll('#patient-grid > a').forEach(card => {
+        const name = card.dataset.name || '';
+        card.style.display = name.includes(q) ? 'block' : 'none';
+    });
+}
+
+// Count high/low risk
+document.addEventListener('DOMContentLoaded', () => {
+    const cards = document.querySelectorAll('#patient-grid > a');
+    let high = 0, low = 0;
+    cards.forEach(c => {
+        if (c.dataset.risk === 'High') high++;
+        if (c.dataset.risk === 'Low') low++;
+    });
+    const hEl = document.getElementById('high-risk-count');
+    const lEl = document.getElementById('low-risk-count');
+    if (hEl) hEl.textContent = high;
+    if (lEl) lEl.textContent = low;
+});
+</script>
+{% endblock %}

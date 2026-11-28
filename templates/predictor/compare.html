@@ -1,0 +1,235 @@
+{% extends 'base.html' %}
+{% block title %}Model Comparison — DiabetIQ{% endblock %}
+
+{% block extra_css %}
+.model-row {
+    background: var(--bg-card2);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 1.2rem 1.5rem;
+    margin-bottom: 0.8rem;
+    display: grid;
+    grid-template-columns: 200px 1fr 120px 100px 100px;
+    align-items: center;
+    gap: 1rem;
+    transition: all 0.2s;
+}
+.model-row:hover { border-color: var(--electric-blue); transform: translateX(4px); }
+.model-row.winner { border-color: var(--bright-green); background: rgba(6,255,165,0.05); }
+{% endblock %}
+
+{% block content %}
+<div class="container">
+
+    <div style="padding:2rem 0 1.5rem; display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:1rem;">
+        <div>
+            <h1 class="page-title">⚖️ Model Comparison</h1>
+            <p class="page-subtitle">{{ record.patient.name }} · Same input, 6 different ML models</p>
+        </div>
+        <div style="display:flex;gap:0.8rem;">
+            <a href="{% url 'result' record.id %}" class="btn btn-outline">
+                <i class="fas fa-arrow-left"></i> Back to Result
+            </a>
+            <a href="{% url 'predict' %}" class="btn btn-primary">
+                <i class="fas fa-plus"></i> New Prediction
+            </a>
+        </div>
+    </div>
+
+    <!-- Summary cards -->
+    <div class="grid-3" style="margin-bottom:2rem;">
+        <div class="card card-glow-green" style="text-align:center;padding:1.5rem;">
+            <div style="font-size:0.8rem;color:var(--text-secondary);margin-bottom:0.5rem;">CONSENSUS</div>
+            {% with high_count=comparison|length %}
+            <div style="font-size:2rem;font-weight:800;color:var(--bright-green);">
+                {{ comparison|length }}
+            </div>
+            {% endwith %}
+            <div style="font-size:0.85rem;color:var(--text-secondary);">Models Compared</div>
+        </div>
+        <div class="card card-glow-blue" style="text-align:center;padding:1.5rem;">
+            <div style="font-size:0.8rem;color:var(--text-secondary);margin-bottom:0.5rem;">HIGHEST RISK</div>
+            <div style="font-size:2rem;font-weight:800;color:var(--hot-pink);">
+                {{ comparison.0.risk_percent }}%
+            </div>
+            <div style="font-size:0.85rem;color:var(--text-secondary);">{{ comparison.0.display_name }}</div>
+        </div>
+        <div class="card card-glow-purple" style="text-align:center;padding:1.5rem;">
+            <div style="font-size:0.8rem;color:var(--text-secondary);margin-bottom:0.5rem;">LOWEST RISK</div>
+            {% with last_item=comparison|last %}
+            <div style="font-size:2rem;font-weight:800;color:var(--bright-green);">
+                {{ last_item.risk_percent }}%
+            </div>
+            <div style="font-size:0.85rem;color:var(--text-secondary);">{{ last_item.display_name }}</div>
+            {% endwith %}
+        </div>
+    </div>
+
+    <!-- Bar chart -->
+    <div class="card card-glow-blue" style="margin-bottom:1.5rem;">
+        <div class="section-title"><i class="fas fa-chart-bar"></i> Risk Score by Model</div>
+        <canvas id="compareChart" height="80"></canvas>
+    </div>
+
+    <!-- Model rows -->
+    <div class="card" style="margin-bottom:1.5rem;">
+        <div class="section-title"><i class="fas fa-table"></i> Detailed Breakdown</div>
+
+        <div style="display:grid;grid-template-columns:200px 1fr 120px 100px 100px;gap:1rem;padding:0.5rem 1.5rem;margin-bottom:0.5rem;">
+            <div style="font-size:0.75rem;color:var(--text-secondary);text-transform:uppercase;letter-spacing:0.08em;">Model</div>
+            <div style="font-size:0.75rem;color:var(--text-secondary);text-transform:uppercase;letter-spacing:0.08em;">Risk Score</div>
+            <div style="font-size:0.75rem;color:var(--text-secondary);text-transform:uppercase;letter-spacing:0.08em;">Category</div>
+            <div style="font-size:0.75rem;color:var(--text-secondary);text-transform:uppercase;letter-spacing:0.08em;">Prediction</div>
+            <div style="font-size:0.75rem;color:var(--text-secondary);text-transform:uppercase;letter-spacing:0.08em;">Accuracy</div>
+        </div>
+
+        {% for item in comparison %}
+        <div class="model-row {% if forloop.first %}winner{% endif %}">
+            <div>
+                <div style="font-weight:700;font-size:0.9rem;">
+                    {% if forloop.first %}🏆 {% endif %}{{ item.display_name }}
+                </div>
+                {% if forloop.first %}<div style="font-size:0.7rem;color:var(--bright-green);">Highest Risk Score</div>{% endif %}
+            </div>
+            <div>
+                <div style="display:flex;align-items:center;gap:0.8rem;">
+                    <div style="font-size:1.1rem;font-weight:800;
+                        color:{% if item.risk_category == 'High' %}var(--hot-pink){% elif item.risk_category == 'Medium' %}var(--yellow){% else %}var(--bright-green){% endif %};">
+                        {{ item.risk_percent }}%
+                    </div>
+                    <div style="flex:1;background:rgba(255,255,255,0.06);border-radius:99px;height:8px;overflow:hidden;">
+                        <div style="height:100%;border-radius:99px;width:{{ item.risk_percent }}%;
+                            background:{% if item.risk_category == 'High' %}linear-gradient(90deg,var(--orange),var(--hot-pink)){% elif item.risk_category == 'Medium' %}linear-gradient(90deg,var(--yellow),var(--orange)){% else %}linear-gradient(90deg,var(--bright-green),var(--electric-blue)){% endif %};">
+                        </div>
+                    </div>
+                </div>
+            </div>
+            <div>
+                <span class="risk-badge risk-{{ item.risk_category }}">{{ item.risk_category }}</span>
+            </div>
+            <div style="font-weight:700;color:{% if item.prediction == 1 %}var(--hot-pink){% else %}var(--bright-green){% endif %};">
+                {% if item.prediction == 1 %}⚠️ Diabetic{% else %}✅ Safe{% endif %}
+            </div>
+            <div style="color:var(--electric-blue);font-weight:600;">{{ item.accuracy }}%</div>
+        </div>
+        {% endfor %}
+    </div>
+
+    <!-- Radar chart -->
+    <div class="card card-glow-purple" style="margin-bottom:2rem;">
+        <div class="section-title"><i class="fas fa-spider"></i> Model Agreement Radar</div>
+        <div style="max-width:450px;margin:0 auto;">
+            <canvas id="radarChart"></canvas>
+        </div>
+    </div>
+
+    <div style="display:flex;gap:1rem;justify-content:center;padding-bottom:3rem;">
+        <a href="{% url 'result' record.id %}" class="btn btn-outline">
+            <i class="fas fa-arrow-left"></i> Back to Result
+        </a>
+        <a href="{% url 'patient_detail' record.patient.pk %}" class="btn btn-outline">
+            <i class="fas fa-user"></i> Patient History
+        </a>
+        <a href="{% url 'predict' %}" class="btn btn-primary">
+            <i class="fas fa-redo"></i> New Prediction
+        </a>
+    </div>
+
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+const compData = {{ comp_json|safe }};
+const labels   = compData.map(d => d.display_name);
+const scores   = compData.map(d => d.risk_percent);
+const colors   = compData.map(d =>
+    d.risk_category === 'High'   ? '#f72585' :
+    d.risk_category === 'Medium' ? '#ffd60a' : '#06ffa5'
+);
+
+// ── Bar Chart ─────────────────────────────────────────────────
+const barCtx = document.getElementById('compareChart').getContext('2d');
+new Chart(barCtx, {
+    type: 'bar',
+    data: {
+        labels,
+        datasets: [{
+            label: 'Diabetes Risk %',
+            data: scores,
+            backgroundColor: colors.map(c => c + 'aa'),
+            borderColor: colors,
+            borderWidth: 2,
+            borderRadius: 8,
+        }]
+    },
+    options: {
+        responsive: true,
+        plugins: {
+            legend: { display: false },
+            tooltip: {
+                backgroundColor: '#0d0d2b',
+                borderColor: '#00d4ff',
+                borderWidth: 1,
+                callbacks: { label: ctx => `Risk: ${ctx.parsed.y.toFixed(1)}%` }
+            }
+        },
+        scales: {
+            x: {
+                grid: { color: 'rgba(255,255,255,0.04)' },
+                ticks: { color: '#a0aec0' }
+            },
+            y: {
+                grid: { color: 'rgba(255,255,255,0.04)' },
+                ticks: { color: '#a0aec0', callback: v => v + '%' },
+                min: 0, max: 100
+            }
+        },
+        animation: { duration: 1000, easing: 'easeOutQuart' }
+    }
+});
+
+// ── Radar Chart ───────────────────────────────────────────────
+const radarCtx = document.getElementById('radarChart').getContext('2d');
+new Chart(radarCtx, {
+    type: 'radar',
+    data: {
+        labels,
+        datasets: [{
+            label: 'Risk %',
+            data: scores,
+            backgroundColor: 'rgba(139,92,246,0.2)',
+            borderColor: '#8b5cf6',
+            borderWidth: 2,
+            pointBackgroundColor: colors,
+            pointRadius: 6,
+        }]
+    },
+    options: {
+        responsive: true,
+        plugins: {
+            legend: { display: false },
+            tooltip: {
+                backgroundColor: '#0d0d2b',
+                borderColor: '#8b5cf6',
+                borderWidth: 1,
+            }
+        },
+        scales: {
+            r: {
+                min: 0, max: 100,
+                grid: { color: 'rgba(255,255,255,0.08)' },
+                angleLines: { color: 'rgba(255,255,255,0.08)' },
+                ticks: {
+                    color: '#a0aec0',
+                    backdropColor: 'transparent',
+                    callback: v => v + '%'
+                },
+                pointLabels: { color: '#a0aec0', font: { size: 11 } }
+            }
+        },
+        animation: { duration: 1200, easing: 'easeOutQuart' }
+    }
+});
+</script>
+{% endblock %}

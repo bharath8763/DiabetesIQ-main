@@ -1,0 +1,468 @@
+{% extends 'base.html' %}
+{% block title %}New Prediction — DiabetIQ{% endblock %}
+
+{% block extra_css %}
+.feature-section {
+    background: var(--bg-card);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    padding: 1.5rem;
+    margin-bottom: 1.5rem;
+}
+.feature-section-title {
+    font-size: 0.95rem;
+    font-weight: 700;
+    color: var(--electric-blue);
+    margin-bottom: 1.2rem;
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+}
+.toggle-switch-wrap {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 0.7rem 1rem;
+    background: var(--bg-card2);
+    border-radius: 10px;
+    border: 1px solid var(--border);
+    margin-bottom: 0.6rem;
+    cursor: pointer;
+    transition: all 0.2s;
+}
+.toggle-switch-wrap:hover { border-color: var(--electric-blue); }
+.toggle-switch-wrap label {
+    font-size: 0.88rem;
+    font-weight: 500;
+    cursor: pointer;
+    flex: 1;
+}
+.toggle-switch {
+    position: relative;
+    width: 44px;
+    height: 24px;
+    flex-shrink: 0;
+}
+.toggle-switch input { opacity: 0; width: 0; height: 0; }
+.toggle-slider {
+    position: absolute;
+    inset: 0;
+    background: rgba(255,255,255,0.1);
+    border-radius: 24px;
+    transition: 0.3s;
+    cursor: pointer;
+}
+.toggle-slider:before {
+    content: '';
+    position: absolute;
+    width: 18px; height: 18px;
+    left: 3px; top: 3px;
+    background: white;
+    border-radius: 50%;
+    transition: 0.3s;
+}
+input:checked + .toggle-slider { background: linear-gradient(135deg, var(--electric-blue), var(--vivid-purple)); }
+input:checked + .toggle-slider:before { transform: translateX(20px); }
+
+.range-wrap { padding: 0.7rem 1rem; background: var(--bg-card2); border-radius: 10px; border: 1px solid var(--border); margin-bottom: 0.6rem; }
+.range-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.5rem; }
+.range-label { font-size: 0.88rem; font-weight: 500; }
+.range-value {
+    background: linear-gradient(135deg, var(--electric-blue), var(--vivid-purple));
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    font-weight: 700;
+    font-size: 1rem;
+    min-width: 2.5rem;
+    text-align: right;
+}
+input[type=range] {
+    width: 100%;
+    -webkit-appearance: none;
+    height: 6px;
+    border-radius: 3px;
+    background: rgba(255,255,255,0.1);
+    outline: none;
+}
+input[type=range]::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    width: 18px; height: 18px;
+    border-radius: 50%;
+    background: linear-gradient(135deg, var(--electric-blue), var(--vivid-purple));
+    cursor: pointer;
+    box-shadow: 0 0 8px rgba(0,212,255,0.4);
+}
+.model-card {
+    border: 2px solid var(--border);
+    border-radius: 12px;
+    padding: 1rem;
+    cursor: pointer;
+    transition: all 0.2s;
+    background: var(--bg-card2);
+    text-align: center;
+}
+.model-card:hover { border-color: var(--electric-blue); }
+.model-card.selected {
+    border-color: var(--electric-blue);
+    background: rgba(0,212,255,0.08);
+    box-shadow: 0 0 20px rgba(0,212,255,0.15);
+}
+.model-card input[type=radio] { display: none; }
+{% endblock %}
+
+{% block content %}
+<div class="container">
+    <div style="padding:2rem 0 1.5rem;">
+        <h1 class="page-title">🔬 New Prediction</h1>
+        <p class="page-subtitle">Fill in the patient's health data to generate an AI risk assessment</p>
+    </div>
+
+    <form method="POST" id="predict-form">
+        {% csrf_token %}
+
+        <div style="display:grid;grid-template-columns:1fr 380px;gap:1.5rem;align-items:start;">
+
+            <!-- LEFT COLUMN: all features -->
+            <div>
+
+                <!-- Doctor: Patient Selection -->
+                {% if user.is_doctor %}
+                <div class="feature-section">
+                    <div class="feature-section-title"><i class="fas fa-user-injured"></i> Patient</div>
+                    <div class="form-group">
+                        <label class="form-label">Select Patient</label>
+                        <select name="patient_id" class="form-control" id="patient-select" onchange="toggleNewPatient(this.value)">
+                            <option value="new">➕ Add New Patient</option>
+                            {% for p in patients %}
+                            <option value="{{ p.pk }}">{{ p.name }} (Age {{ p.age }})</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    <div id="new-patient-fields">
+                        <div class="form-group">
+                            <label class="form-label">Patient Name</label>
+                            <input type="text" name="patient_name" class="form-control" placeholder="Full name"/>
+                        </div>
+                    </div>
+                </div>
+                {% endif %}
+
+                <!-- Vital Signs -->
+                <div class="feature-section">
+                    <div class="feature-section-title"><i class="fas fa-heartbeat"></i> Vital & Clinical</div>
+
+                    <!-- BMI -->
+                    <div class="range-wrap">
+                        <div class="range-header">
+                            <span class="range-label">Body Mass Index (BMI)</span>
+                            <span class="range-value" id="bmi-val">27</span>
+                        </div>
+                        <input type="range" name="BMI" min="12" max="98" value="27" step="1"
+                               oninput="document.getElementById('bmi-val').textContent=this.value"/>
+                        <div style="display:flex;justify-content:space-between;font-size:0.7rem;color:var(--text-secondary);margin-top:0.3rem;">
+                            <span>12 (Underweight)</span><span>55 (Obese)</span><span>98 (Extreme)</span>
+                        </div>
+                    </div>
+
+                    <!-- GenHlth -->
+                    <div class="range-wrap">
+                        <div class="range-header">
+                            <span class="range-label">General Health (1=Excellent → 5=Poor)</span>
+                            <span class="range-value" id="genlth-val">3</span>
+                        </div>
+                        <input type="range" name="GenHlth" min="1" max="5" value="3" step="1"
+                               oninput="document.getElementById('genlth-val').textContent=this.value"/>
+                        <div style="display:flex;justify-content:space-between;font-size:0.7rem;color:var(--text-secondary);margin-top:0.3rem;">
+                            <span>1 Excellent</span><span>3 Good</span><span>5 Poor</span>
+                        </div>
+                    </div>
+
+                    <!-- MentHlth -->
+                    <div class="range-wrap">
+                        <div class="range-header">
+                            <span class="range-label">Poor Mental Health Days (last 30 days)</span>
+                            <span class="range-value" id="ment-val">0</span>
+                        </div>
+                        <input type="range" name="MentHlth" min="0" max="30" value="0" step="1"
+                               oninput="document.getElementById('ment-val').textContent=this.value"/>
+                    </div>
+
+                    <!-- PhysHlth -->
+                    <div class="range-wrap">
+                        <div class="range-header">
+                            <span class="range-label">Poor Physical Health Days (last 30 days)</span>
+                            <span class="range-value" id="phys-val">0</span>
+                        </div>
+                        <input type="range" name="PhysHlth" min="0" max="30" value="0" step="1"
+                               oninput="document.getElementById('phys-val').textContent=this.value"/>
+                    </div>
+
+                    <!-- Binary toggles -->
+                    <div class="toggle-switch-wrap" onclick="toggleCheck('HighBP')">
+                        <label for="HighBP">🩺 High Blood Pressure</label>
+                        <div class="toggle-switch">
+                            <input type="checkbox" id="HighBP" name="HighBP_check" onchange="syncBinary('HighBP',this.checked)"/>
+                            <span class="toggle-slider"></span>
+                        </div>
+                        <input type="hidden" name="HighBP" id="HighBP-val" value="0"/>
+                    </div>
+
+                    <div class="toggle-switch-wrap" onclick="toggleCheck('HighChol')">
+                        <label for="HighChol">🧪 High Cholesterol</label>
+                        <div class="toggle-switch">
+                            <input type="checkbox" id="HighChol" name="HighChol_check" onchange="syncBinary('HighChol',this.checked)"/>
+                            <span class="toggle-slider"></span>
+                        </div>
+                        <input type="hidden" name="HighChol" id="HighChol-val" value="0"/>
+                    </div>
+
+                    <div class="toggle-switch-wrap" onclick="toggleCheck('CholCheck')">
+                        <label for="CholCheck">✅ Cholesterol Checked in Last 5 Years</label>
+                        <div class="toggle-switch">
+                            <input type="checkbox" id="CholCheck" name="CholCheck_check" onchange="syncBinary('CholCheck',this.checked)"/>
+                            <span class="toggle-slider"></span>
+                        </div>
+                        <input type="hidden" name="CholCheck" id="CholCheck-val" value="0"/>
+                    </div>
+
+                    <div class="toggle-switch-wrap" onclick="toggleCheck('DiffWalk')">
+                        <label for="DiffWalk">🚶 Difficulty Walking / Climbing Stairs</label>
+                        <div class="toggle-switch">
+                            <input type="checkbox" id="DiffWalk" name="DiffWalk_check" onchange="syncBinary('DiffWalk',this.checked)"/>
+                            <span class="toggle-slider"></span>
+                        </div>
+                        <input type="hidden" name="DiffWalk" id="DiffWalk-val" value="0"/>
+                    </div>
+                </div>
+
+                <!-- Medical History -->
+                <div class="feature-section">
+                    <div class="feature-section-title"><i class="fas fa-notes-medical"></i> Medical History</div>
+
+                    <div class="toggle-switch-wrap" onclick="toggleCheck('Stroke')">
+                        <label for="Stroke">🧠 History of Stroke</label>
+                        <div class="toggle-switch">
+                            <input type="checkbox" id="Stroke" name="Stroke_check" onchange="syncBinary('Stroke',this.checked)"/>
+                            <span class="toggle-slider"></span>
+                        </div>
+                        <input type="hidden" name="Stroke" id="Stroke-val" value="0"/>
+                    </div>
+
+                    <div class="toggle-switch-wrap" onclick="toggleCheck('HeartDiseaseorAttack')">
+                        <label for="HeartDiseaseorAttack">❤️ Heart Disease or Attack</label>
+                        <div class="toggle-switch">
+                            <input type="checkbox" id="HeartDiseaseorAttack" name="HeartDiseaseorAttack_check" onchange="syncBinary('HeartDiseaseorAttack',this.checked)"/>
+                            <span class="toggle-slider"></span>
+                        </div>
+                        <input type="hidden" name="HeartDiseaseorAttack" id="HeartDiseaseorAttack-val" value="0"/>
+                    </div>
+
+                    <div class="toggle-switch-wrap" onclick="toggleCheck('AnyHealthcare')">
+                        <label for="AnyHealthcare">🏥 Has Healthcare Coverage</label>
+                        <div class="toggle-switch">
+                            <input type="checkbox" id="AnyHealthcare" name="AnyHealthcare_check" onchange="syncBinary('AnyHealthcare',this.checked)"/>
+                            <span class="toggle-slider"></span>
+                        </div>
+                        <input type="hidden" name="AnyHealthcare" id="AnyHealthcare-val" value="0"/>
+                    </div>
+
+                    <div class="toggle-switch-wrap" onclick="toggleCheck('NoDocbcCost')">
+                        <label for="NoDocbcCost">💸 Avoided Doctor Due to Cost</label>
+                        <div class="toggle-switch">
+                            <input type="checkbox" id="NoDocbcCost" name="NoDocbcCost_check" onchange="syncBinary('NoDocbcCost',this.checked)"/>
+                            <span class="toggle-slider"></span>
+                        </div>
+                        <input type="hidden" name="NoDocbcCost" id="NoDocbcCost-val" value="0"/>
+                    </div>
+                </div>
+
+                <!-- Lifestyle -->
+                <div class="feature-section">
+                    <div class="feature-section-title"><i class="fas fa-running"></i> Lifestyle</div>
+
+                    <div class="toggle-switch-wrap" onclick="toggleCheck('PhysActivity')">
+                        <label for="PhysActivity">🏃 Physical Activity in Last 30 Days</label>
+                        <div class="toggle-switch">
+                            <input type="checkbox" id="PhysActivity" name="PhysActivity_check" onchange="syncBinary('PhysActivity',this.checked)"/>
+                            <span class="toggle-slider"></span>
+                        </div>
+                        <input type="hidden" name="PhysActivity" id="PhysActivity-val" value="0"/>
+                    </div>
+
+                    <div class="toggle-switch-wrap" onclick="toggleCheck('Fruits')">
+                        <label for="Fruits">🍎 Fruits Daily</label>
+                        <div class="toggle-switch">
+                            <input type="checkbox" id="Fruits" name="Fruits_check" onchange="syncBinary('Fruits',this.checked)"/>
+                            <span class="toggle-slider"></span>
+                        </div>
+                        <input type="hidden" name="Fruits" id="Fruits-val" value="0"/>
+                    </div>
+
+                    <div class="toggle-switch-wrap" onclick="toggleCheck('Veggies')">
+                        <label for="Veggies">🥦 Vegetables Daily</label>
+                        <div class="toggle-switch">
+                            <input type="checkbox" id="Veggies" name="Veggies_check" onchange="syncBinary('Veggies',this.checked)"/>
+                            <span class="toggle-slider"></span>
+                        </div>
+                        <input type="hidden" name="Veggies" id="Veggies-val" value="0"/>
+                    </div>
+
+                    <div class="toggle-switch-wrap" onclick="toggleCheck('Smoker')">
+                        <label for="Smoker">🚬 Smoked 100+ Cigarettes in Life</label>
+                        <div class="toggle-switch">
+                            <input type="checkbox" id="Smoker" name="Smoker_check" onchange="syncBinary('Smoker',this.checked)"/>
+                            <span class="toggle-slider"></span>
+                        </div>
+                        <input type="hidden" name="Smoker" id="Smoker-val" value="0"/>
+                    </div>
+
+                    <div class="toggle-switch-wrap" onclick="toggleCheck('HvyAlcoholConsump')">
+                        <label for="HvyAlcoholConsump">🍺 Heavy Alcohol Consumption</label>
+                        <div class="toggle-switch">
+                            <input type="checkbox" id="HvyAlcoholConsump" name="HvyAlcoholConsump_check" onchange="syncBinary('HvyAlcoholConsump',this.checked)"/>
+                            <span class="toggle-slider"></span>
+                        </div>
+                        <input type="hidden" name="HvyAlcoholConsump" id="HvyAlcoholConsump-val" value="0"/>
+                    </div>
+                </div>
+
+                <!-- Demographics -->
+                <div class="feature-section">
+                    <div class="feature-section-title"><i class="fas fa-user"></i> Demographics</div>
+
+                    <div class="grid-2">
+                        <!-- Sex -->
+                        <div class="form-group">
+                            <label class="form-label">Sex</label>
+                            <select name="Sex" class="form-control">
+                                <option value="0">Female</option>
+                                <option value="1">Male</option>
+                            </select>
+                        </div>
+
+                        <!-- Education -->
+                        <div class="form-group">
+                            <label class="form-label">Education Level</label>
+                            <select name="Education" class="form-control">
+                                <option value="1">Never attended school</option>
+                                <option value="2">Elementary</option>
+                                <option value="3">Some high school</option>
+                                <option value="4">High school graduate</option>
+                                <option value="5" selected>Some college</option>
+                                <option value="6">College graduate</option>
+                            </select>
+                        </div>
+                    </div>
+
+                    <div class="grid-2">
+                        <!-- Income -->
+                        <div class="form-group">
+                            <label class="form-label">Income Level</label>
+                            <select name="Income" class="form-control">
+                                <option value="1">Less than $10K</option>
+                                <option value="2">$10K–$15K</option>
+                                <option value="3">$15K–$20K</option>
+                                <option value="4">$20K–$25K</option>
+                                <option value="5" selected>$25K–$35K</option>
+                                <option value="6">$35K–$50K</option>
+                                <option value="7">$50K–$75K</option>
+                                <option value="8">$75K or more</option>
+                            </select>
+                        </div>
+
+                        <!-- Age -->
+                        <div class="form-group">
+                            <label class="form-label">Age Category</label>
+                            <select name="Age" class="form-control">
+                                <option value="1">18–24</option>
+                                <option value="2">25–29</option>
+                                <option value="3">30–34</option>
+                                <option value="4">35–39</option>
+                                <option value="5">40–44</option>
+                                <option value="6">45–49</option>
+                                <option value="7">50–54</option>
+                                <option value="8" selected>55–59</option>
+                                <option value="9">60–64</option>
+                                <option value="10">65–69</option>
+                                <option value="11">70–74</option>
+                                <option value="12">75–79</option>
+                                <option value="13">80 or older</option>
+                            </select>
+                        </div>
+                    </div>
+                </div>
+
+            </div>
+
+            <!-- RIGHT COLUMN: model selector + submit -->
+            <div style="position:sticky;top:80px;">
+                <div class="card card-glow-blue" style="margin-bottom:1.5rem;">
+                    <div class="section-title"><i class="fas fa-brain"></i> Choose ML Model</div>
+                    <div style="display:flex;flex-direction:column;gap:0.6rem;" id="model-cards">
+                        {% for key, name in models.items %}
+                        <label class="model-card {% if forloop.first %}selected{% endif %}" id="card-{{ key }}">
+                            <input type="radio" name="model_name" value="{{ key }}" {% if forloop.first %}checked{% endif %}
+                                   onchange="selectModel('{{ key }}')"/>
+                            <div style="font-weight:600;font-size:0.88rem;">{{ name }}</div>
+                        </label>
+                        {% endfor %}
+                    </div>
+                </div>
+
+                <div class="card card-glow-purple">
+                    <div class="section-title"><i class="fas fa-info-circle"></i> Quick Guide</div>
+                    <div style="font-size:0.82rem;color:var(--text-secondary);line-height:1.7;">
+                        <div style="margin-bottom:0.5rem;">🟢 <strong style="color:var(--bright-green);">Low Risk</strong> — Score below 35%</div>
+                        <div style="margin-bottom:0.5rem;">🟡 <strong style="color:var(--yellow);">Medium Risk</strong> — Score 35–65%</div>
+                        <div style="margin-bottom:0.5rem;">🔴 <strong style="color:var(--hot-pink);">High Risk</strong> — Score above 65%</div>
+                        <div class="divider"></div>
+                        <div>After prediction you'll see SHAP explanations, what-if analysis, and personalized advice.</div>
+                    </div>
+                </div>
+
+                <button type="submit" class="btn btn-primary" id="submit-btn"
+                        style="width:100%;justify-content:center;padding:1.1rem;font-size:1rem;margin-top:1.5rem;">
+                    <i class="fas fa-brain"></i> Run Prediction
+                </button>
+            </div>
+
+        </div>
+    </form>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+// Toggle binary hidden inputs
+function syncBinary(name, checked) {
+    document.getElementById(name + '-val').value = checked ? 1 : 0;
+}
+
+function toggleCheck(name) {
+    const cb = document.getElementById(name);
+    cb.checked = !cb.checked;
+    syncBinary(name, cb.checked);
+}
+
+// Model card selection highlight
+function selectModel(key) {
+    document.querySelectorAll('.model-card').forEach(c => c.classList.remove('selected'));
+    document.getElementById('card-' + key).classList.add('selected');
+}
+
+// Doctor: show/hide new patient fields
+function toggleNewPatient(val) {
+    const fields = document.getElementById('new-patient-fields');
+    if (fields) fields.style.display = val === 'new' ? 'block' : 'none';
+}
+
+// Loading state on submit
+document.getElementById('predict-form').addEventListener('submit', function() {
+    const btn = document.getElementById('submit-btn');
+    btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Analyzing...';
+    btn.disabled = true;
+});
+</script>
+{% endblock %}

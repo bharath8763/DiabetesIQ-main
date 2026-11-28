@@ -1,0 +1,63 @@
+{% extends 'base.html' %}
+{% block title %}Register — DiabetIQ{% endblock %}
+{% block content %}
+<div style="min-height:100vh; display:flex; align-items:center; justify-content:center; padding:2rem;">
+    <div style="width:100%; max-width:480px;">
+
+        <div style="text-align:center; margin-bottom:2rem;">
+            <div style="font-size:3rem; margin-bottom:1rem;">🧠</div>
+            <h1 style="font-size:2rem; font-weight:800; background:linear-gradient(135deg,var(--electric-blue),var(--vivid-purple)); -webkit-background-clip:text; -webkit-text-fill-color:transparent;">DiabetIQ</h1>
+            <p style="color:var(--text-secondary); margin-top:0.5rem;">Create your account</p>
+        </div>
+
+        <div class="card card-glow-purple" style="padding:2rem;">
+            <h2 style="font-size:1.3rem; font-weight:700; margin-bottom:1.5rem;">Get started</h2>
+
+            {% for message in messages %}
+            <div class="alert alert-error"><i class="fas fa-exclamation-circle"></i> {{ message }}</div>
+            {% endfor %}
+
+            <form method="POST">
+                {% csrf_token %}
+                <div class="grid-2">
+                    <div class="form-group">
+                        <label class="form-label">First Name</label>
+                        <input type="text" name="first_name" class="form-control" placeholder="John"/>
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label">Last Name</label>
+                        <input type="text" name="last_name" class="form-control" placeholder="Doe"/>
+                    </div>
+                </div>
+                <div class="form-group">
+                    <label class="form-label"><i class="fas fa-user" style="color:var(--electric-blue);"></i> Username</label>
+                    <input type="text" name="username" class="form-control" placeholder="Choose a username" required/>
+                </div>
+                <div class="form-group">
+                    <label class="form-label"><i class="fas fa-envelope" style="color:var(--vivid-purple);"></i> Email</label>
+                    <input type="email" name="email" class="form-control" placeholder="your@email.com"/>
+                </div>
+                <div class="form-group">
+                    <label class="form-label"><i class="fas fa-lock" style="color:var(--hot-pink);"></i> Password</label>
+                    <input type="password" name="password" class="form-control" placeholder="Create a password" required/>
+                </div>
+                <div class="form-group">
+                    <label class="form-label"><i class="fas fa-user-tag" style="color:var(--orange);"></i> Role</label>
+                    <select name="role" class="form-control">
+                        <option value="patient">🧑 Patient</option>
+                        <option value="doctor">👨‍⚕️ Doctor</option>
+                    </select>
+                </div>
+                <button type="submit" class="btn btn-primary" style="width:100%; justify-content:center; padding:0.9rem;">
+                    <i class="fas fa-user-plus"></i> Create Account
+                </button>
+            </form>
+
+            <div class="divider"></div>
+            <p style="text-align:center; color:var(--text-secondary); font-size:0.9rem;">
+                Already have an account? <a href="{% url 'login' %}" style="color:var(--electric-blue); font-weight:600;">Login</a>
+            </p>
+        </div>
+    </div>
+</div>
+{% endblock %}

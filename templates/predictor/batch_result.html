@@ -1,0 +1,219 @@
+{% extends 'base.html' %}
+{% block title %}Batch Results — DiabetIQ{% endblock %}
+
+{% block content %}
+<div class="container">
+
+    <div style="padding:2rem 0 1.5rem; display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:1rem;">
+        <div>
+            <h1 class="page-title">📊 Batch Results</h1>
+            <p class="page-subtitle">{{ total }} patients processed · {{ model_display }}</p>
+        </div>
+        <div style="display:flex;gap:0.8rem;flex-wrap:wrap;">
+            <a href="?download=csv" class="btn btn-success">
+                <i class="fas fa-download"></i> Download CSV
+            </a>
+            <a href="{% url 'batch_upload' %}" class="btn btn-outline">
+                <i class="fas fa-upload"></i> New Batch
+            </a>
+            <a href="{% url 'dashboard' %}" class="btn btn-primary">
+                <i class="fas fa-home"></i> Dashboard
+            </a>
+        </div>
+    </div>
+
+    <!-- Summary -->
+    <div class="grid-4" style="margin-bottom:2rem;">
+        <div class="stat-card">
+            <div class="stat-icon" style="background:rgba(0,212,255,0.15);">
+                <i class="fas fa-users" style="color:var(--electric-blue);"></i>
+            </div>
+            <div>
+                <div class="stat-value" style="color:var(--electric-blue);">{{ total }}</div>
+                <div class="stat-label">Total Processed</div>
+            </div>
+        </div>
+        <div class="stat-card">
+            <div class="stat-icon" style="background:rgba(247,37,133,0.15);">
+                <i class="fas fa-exclamation-triangle" style="color:var(--hot-pink);"></i>
+            </div>
+            <div>
+                <div class="stat-value" style="color:var(--hot-pink);">{{ high }}</div>
+                <div class="stat-label">High Risk</div>
+            </div>
+        </div>
+        <div class="stat-card">
+            <div class="stat-icon" style="background:rgba(255,214,10,0.15);">
+                <i class="fas fa-exclamation-circle" style="color:var(--yellow);"></i>
+            </div>
+            <div>
+                <div class="stat-value" style="color:var(--yellow);">{{ medium }}</div>
+                <div class="stat-label">Medium Risk</div>
+            </div>
+        </div>
+        <div class="stat-card">
+            <div class="stat-icon" style="background:rgba(6,255,165,0.15);">
+                <i class="fas fa-check-circle" style="color:var(--bright-green);"></i>
+            </div>
+            <div>
+                <div class="stat-value" style="color:var(--bright-green);">{{ low }}</div>
+                <div class="stat-label">Low Risk</div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Charts row -->
+    <div class="grid-2" style="margin-bottom:1.5rem;">
+        <div class="card card-glow-blue">
+            <div class="section-title"><i class="fas fa-chart-pie"></i> Risk Distribution</div>
+            <canvas id="pieChart" height="200"></canvas>
+        </div>
+        <div class="card card-glow-purple">
+            <div class="section-title"><i class="fas fa-chart-bar"></i> Risk Score Distribution</div>
+            <canvas id="histChart" height="200"></canvas>
+        </div>
+    </div>
+
+    <!-- Errors -->
+    {% if errors %}
+    <div class="card" style="margin-bottom:1.5rem;border-color:rgba(247,37,133,0.3);">
+        <div class="section-title"><i class="fas fa-exclamation-triangle" style="color:var(--hot-pink);"></i> Processing Errors</div>
+        {% for error in errors %}
+        <div class="alert alert-error">{{ error }}</div>
+        {% endfor %}
+    </div>
+    {% endif %}
+
+    <!-- Results table -->
+    <div class="card" style="margin-bottom:3rem;">
+        <div class="section-title">
+            <i class="fas fa-table"></i> Patient Results
+            <!-- Filter pills -->
+            <div class="toggle-group" style="margin-left:auto;">
+                <button class="toggle-pill active" onclick="filterTable('all', this)">All</button>
+                <button class="toggle-pill" onclick="filterTable('High', this)">High Risk</button>
+                <button class="toggle-pill" onclick="filterTable('Medium', this)">Medium</button>
+                <button class="toggle-pill" onclick="filterTable('Low', this)">Low Risk</button>
+            </div>
+        </div>
+
+        <div style="overflow-x:auto;">
+            <table class="table" id="results-table">
+                <thead>
+                    <tr>
+                        <th>#</th>
+                        <th>Patient</th>
+                        <th>Risk Score</th>
+                        <th>Category</th>
+                        <th>Prediction</th>
+                        <th>Top Risk Factor</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for r in results %}
+                    <tr data-risk="{{ r.risk_category }}">
+                        <td style="color:var(--text-secondary);">{{ r.row }}</td>
+                        <td style="font-weight:600;">{{ r.name }}</td>
+                        <td>
+                            <div style="display:flex;align-items:center;gap:0.8rem;">
+                                <span style="font-weight:700;
+                                    color:{% if r.risk_category == 'High' %}var(--hot-pink){% elif r.risk_category == 'Medium' %}var(--yellow){% else %}var(--bright-green){% endif %};">
+                                    {{ r.risk_percent }}%
+                                </span>
+                                <div style="width:80px;background:rgba(255,255,255,0.06);border-radius:99px;height:6px;overflow:hidden;">
+                                    <div style="height:100%;width:{{ r.risk_percent }}%;border-radius:99px;
+                                        background:{% if r.risk_category == 'High' %}var(--hot-pink){% elif r.risk_category == 'Medium' %}var(--yellow){% else %}var(--bright-green){% endif %};">
+                                    </div>
+                                </div>
+                            </div>
+                        </td>
+                        <td><span class="risk-badge risk-{{ r.risk_category }}">{{ r.risk_category }}</span></td>
+                        <td style="font-weight:600;color:{% if r.prediction == 1 %}var(--hot-pink){% else %}var(--bright-green){% endif %};">
+                            {% if r.prediction == 1 %}⚠️ Diabetic Risk{% else %}✅ Non-Diabetic{% endif %}
+                        </td>
+                        <td style="color:var(--text-secondary);font-size:0.85rem;">{{ r.top_factor }}</td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+const high   = {{ high }};
+const medium = {{ medium }};
+const low    = {{ low }};
+const scores = [{% for r in results %}{{ r.risk_percent }},{% endfor %}];
+
+// Pie chart
+new Chart(document.getElementById('pieChart').getContext('2d'), {
+    type: 'doughnut',
+    data: {
+        labels: ['High Risk', 'Medium Risk', 'Low Risk'],
+        datasets: [{
+            data: [high, medium, low],
+            backgroundColor: ['#f72585cc', '#ffd60acc', '#06ffa5cc'],
+            borderColor: ['#f72585', '#ffd60a', '#06ffa5'],
+            borderWidth: 2,
+        }]
+    },
+    options: {
+        responsive: true,
+        plugins: {
+            legend: {
+                labels: { color: '#a0aec0', padding: 16 }
+            }
+        },
+        animation: { duration: 1000 }
+    }
+});
+
+// Histogram
+const bins = [0,10,20,30,40,50,60,70,80,90,100];
+const counts = new Array(10).fill(0);
+scores.forEach(s => {
+    const idx = Math.min(Math.floor(s / 10), 9);
+    counts[idx]++;
+});
+const binColors = bins.slice(0,-1).map(b =>
+    b >= 65 ? '#f72585' : b >= 35 ? '#ffd60a' : '#06ffa5'
+);
+
+new Chart(document.getElementById('histChart').getContext('2d'), {
+    type: 'bar',
+    data: {
+        labels: bins.slice(0,-1).map((b,i) => `${b}-${bins[i+1]}%`),
+        datasets: [{
+            label: 'Patients',
+            data: counts,
+            backgroundColor: binColors.map(c => c + 'aa'),
+            borderColor: binColors,
+            borderWidth: 2,
+            borderRadius: 6,
+        }]
+    },
+    options: {
+        responsive: true,
+        plugins: { legend: { display: false } },
+        scales: {
+            x: { grid: { color: 'rgba(255,255,255,0.04)' }, ticks: { color: '#a0aec0', font: { size: 10 } } },
+            y: { grid: { color: 'rgba(255,255,255,0.04)' }, ticks: { color: '#a0aec0' }, beginAtZero: true }
+        },
+        animation: { duration: 1000 }
+    }
+});
+
+// Table filter
+function filterTable(risk, btn) {
+    document.querySelectorAll('.toggle-pill').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+    document.querySelectorAll('#results-table tbody tr').forEach(tr => {
+        tr.style.display = (risk === 'all' || tr.dataset.risk === risk) ? '' : 'none';
+    });
+}
+</script>
+{% endblock %}

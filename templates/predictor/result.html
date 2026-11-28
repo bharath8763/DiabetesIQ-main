@@ -1,0 +1,412 @@
+{% extends 'base.html' %}
+{% block title %}Result — DiabetIQ{% endblock %}
+
+{% block extra_css %}
+.risk-meter-wrap {
+    position: relative;
+    width: 200px;
+    height: 200px;
+    margin: 0 auto;
+}
+.risk-score-center {
+    position: absolute;
+    top: 50%; left: 50%;
+    transform: translate(-50%, -50%);
+    text-align: center;
+}
+.shap-bar-pos { background: linear-gradient(90deg, var(--hot-pink), var(--orange)); border-radius: 4px; height: 22px; min-width: 4px; transition: width 0.8s ease; }
+.shap-bar-neg { background: linear-gradient(90deg, var(--electric-blue), var(--vivid-purple)); border-radius: 4px; height: 22px; min-width: 4px; transition: width 0.8s ease; }
+.advice-card {
+    background: var(--bg-card2);
+    border: 1px solid var(--border);
+    border-left: 4px solid var(--electric-blue);
+    border-radius: 10px;
+    padding: 1rem 1.2rem;
+    margin-bottom: 0.8rem;
+    font-size: 0.88rem;
+    color: var(--text-secondary);
+    line-height: 1.6;
+    animation: fadeInUp 0.5s ease forwards;
+}
+.tab-btn {
+    padding: 0.6rem 1.4rem;
+    border-radius: 8px;
+    border: 1px solid var(--border);
+    background: transparent;
+    color: var(--text-secondary);
+    font-size: 0.88rem;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all 0.2s;
+    font-family: 'Inter', sans-serif;
+}
+.tab-btn.active {
+    background: linear-gradient(135deg, var(--electric-blue), var(--vivid-purple));
+    border-color: transparent;
+    color: white;
+}
+.tab-content { display: none; }
+.tab-content.active { display: block; animation: fadeInUp 0.3s ease; }
+{% endblock %}
+
+{% block content %}
+<div class="container">
+
+    <!-- Header -->
+    <div style="padding:2rem 0 1.5rem; display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:1rem;">
+        <div>
+            <h1 class="page-title">📊 Prediction Result</h1>
+            <p class="page-subtitle">
+                {{ record.patient.name }} &nbsp;·&nbsp;
+                {{ record.get_model_used_display }} &nbsp;·&nbsp;
+                {{ record.created_at|date:"d M Y, H:i" }}
+            </p>
+        </div>
+        <div style="display:flex;gap:0.8rem;flex-wrap:wrap;">
+            <a href="{% url 'compare' record.id %}" class="btn btn-outline">
+                <i class="fas fa-balance-scale"></i> Compare Models
+            </a>
+            <a href="{% url 'predict' %}" class="btn btn-primary">
+                <i class="fas fa-plus"></i> New Prediction
+            </a>
+        </div>
+    </div>
+
+    <!-- Top row: Risk Score + Summary -->
+    <div class="grid-2" style="margin-bottom:1.5rem;">
+
+        <!-- Risk Gauge -->
+        <div class="card card-glow-{% if record.risk_category == 'High' %}pink{% elif record.risk_category == 'Medium' %}blue{% else %}green{% endif %}" style="display:flex;flex-direction:column;align-items:center;justify-content:center;padding:2.5rem;">
+            <div style="font-size:0.85rem;color:var(--text-secondary);margin-bottom:1.5rem;text-transform:uppercase;letter-spacing:0.1em;">Risk Assessment</div>
+            <canvas id="gaugeChart" width="200" height="200"></canvas>
+            <div style="margin-top:1.5rem;text-align:center;">
+                <span class="risk-badge risk-{{ record.risk_category }}" style="font-size:1rem;padding:0.5rem 1.5rem;">
+                    {{ record.risk_category }} Risk
+                </span>
+                <div style="margin-top:0.8rem;font-size:0.85rem;color:var(--text-secondary);">
+                    Model Accuracy: <strong style="color:white;">{{ record.model_used|upper }}</strong>
+                </div>
+            </div>
+        </div>
+
+        <!-- Summary Stats -->
+        <div style="display:flex;flex-direction:column;gap:1rem;">
+
+            <div class="card" style="flex:1;">
+                <div class="section-title"><i class="fas fa-info-circle"></i> Prediction Summary</div>
+                <div style="display:grid;grid-template-columns:1fr 1fr;gap:1rem;">
+                    <div style="text-align:center;padding:1rem;background:var(--bg-card2);border-radius:10px;">
+                        <div style="font-size:2.2rem;font-weight:900;
+                            color:{% if record.risk_category == 'High' %}var(--hot-pink){% elif record.risk_category == 'Medium' %}var(--yellow){% else %}var(--bright-green){% endif %};">
+                            {{ risk_percent|floatformat:1 }}%
+                        </div>
+                        <div style="font-size:0.75rem;color:var(--text-secondary);margin-top:0.3rem;">Risk Score</div>
+                    </div>
+                    <div style="text-align:center;padding:1rem;background:var(--bg-card2);border-radius:10px;">
+                        <div style="font-size:2.2rem;font-weight:900;
+                            color:{% if record.prediction == 1 %}var(--hot-pink){% else %}var(--bright-green){% endif %};">
+                            {% if record.prediction == 1 %}⚠️{% else %}✅{% endif %}
+                        </div>
+                        <div style="font-size:0.75rem;color:var(--text-secondary);margin-top:0.3rem;">
+                            {% if record.prediction == 1 %}Diabetic Risk{% else %}Non-Diabetic{% endif %}
+                        </div>
+                    </div>
+                </div>
+
+                <div style="margin-top:1rem;">
+                    <div style="display:flex;justify-content:space-between;font-size:0.8rem;color:var(--text-secondary);margin-bottom:0.4rem;">
+                        <span>Risk Level</span>
+                        <span>{{ risk_percent|floatformat:1 }}%</span>
+                    </div>
+                    <div class="progress-bar-wrap">
+                        <div class="progress-bar-fill" id="risk-bar"
+                             style="width:0%;background:{% if record.risk_category == 'High' %}linear-gradient(90deg,var(--orange),var(--hot-pink)){% elif record.risk_category == 'Medium' %}linear-gradient(90deg,var(--yellow),var(--orange)){% else %}linear-gradient(90deg,var(--bright-green),var(--electric-blue)){% endif %};">
+                        </div>
+                    </div>
+                    <div style="display:flex;justify-content:space-between;font-size:0.7rem;color:var(--text-secondary);margin-top:0.3rem;">
+                        <span>0% Low</span><span>35%</span><span>65%</span><span>100% High</span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Advice -->
+            <div class="card card-glow-purple" style="flex:1;">
+                <div class="section-title"><i class="fas fa-lightbulb" style="color:var(--yellow);"></i> Personalized Advice</div>
+                {% for line in advice %}
+                <div class="advice-card" style="border-left-color:{% cycle 'var(--electric-blue)' 'var(--vivid-purple)' 'var(--bright-green)' 'var(--orange)' %};">
+                    <i class="fas fa-chevron-right" style="color:var(--electric-blue);margin-right:0.5rem;"></i>{{ line }}
+                </div>
+                {% endfor %}
+            </div>
+
+        </div>
+    </div>
+
+    <!-- Tabs: SHAP / What-If BMI / What-If Age -->
+    <div class="card card-glow-blue" style="margin-bottom:1.5rem;">
+        <div style="display:flex;gap:0.6rem;margin-bottom:1.5rem;flex-wrap:wrap;">
+            <button class="tab-btn active" onclick="switchTab('shap')"><i class="fas fa-chart-bar"></i> SHAP Explanation</button>
+            <button class="tab-btn" onclick="switchTab('bmi')"><i class="fas fa-weight"></i> What-If: BMI</button>
+            <button class="tab-btn" onclick="switchTab('age')"><i class="fas fa-birthday-cake"></i> What-If: Age</button>
+        </div>
+
+        <!-- SHAP Tab -->
+        <div class="tab-content active" id="tab-shap">
+            <div style="font-size:0.85rem;color:var(--text-secondary);margin-bottom:1.2rem;">
+                Each bar shows how much a feature <span style="color:var(--hot-pink);font-weight:600;">increased ↑</span> or
+                <span style="color:var(--electric-blue);font-weight:600;">decreased ↓</span> the diabetes risk prediction.
+            </div>
+            <div id="shap-bars" style="display:flex;flex-direction:column;gap:0.6rem;"></div>
+        </div>
+
+        <!-- What-If BMI Tab -->
+        <div class="tab-content" id="tab-bmi">
+            <div style="font-size:0.85rem;color:var(--text-secondary);margin-bottom:1.2rem;">
+                How would your risk change if your BMI were different? The <span style="color:var(--hot-pink);font-weight:600;">red dot</span> shows your current value.
+            </div>
+            <canvas id="bmiChart" height="100"></canvas>
+        </div>
+
+        <!-- What-If Age Tab -->
+        <div class="tab-content" id="tab-age">
+            <div style="font-size:0.85rem;color:var(--text-secondary);margin-bottom:1.2rem;">
+                How does risk vary across age groups? The <span style="color:var(--hot-pink);font-weight:600;">red dot</span> shows your current age category.
+            </div>
+            <canvas id="ageChart" height="100"></canvas>
+        </div>
+    </div>
+
+    <!-- Feature Values Table -->
+    <div class="card" style="margin-bottom:1.5rem;">
+        <div class="section-title"><i class="fas fa-table"></i> Input Feature Values</div>
+        <div style="overflow-x:auto;">
+            <table class="table">
+                <thead>
+                    <tr>
+                        <th>Feature</th>
+                        <th>Value</th>
+                        <th>SHAP Impact</th>
+                        <th>Direction</th>
+                    </tr>
+                </thead>
+                <tbody id="feature-table"></tbody>
+            </table>
+        </div>
+    </div>
+
+    <!-- Actions -->
+    <div style="display:flex;gap:1rem;justify-content:center;flex-wrap:wrap;padding-bottom:3rem;">
+        <a href="{% url 'download_pdf' record.id %}" class="btn btn-danger">
+            <i class="fas fa-file-pdf"></i> Download PDF Report
+        </a>
+        <a href="{% url 'patient_detail' record.patient.pk %}" class="btn btn-outline">
+            <i class="fas fa-user"></i> Patient History
+        </a>
+        <a href="{% url 'compare' record.id %}" class="btn btn-outline">
+            <i class="fas fa-balance-scale"></i> Compare All Models
+        </a>
+        <a href="{% url 'predict' %}" class="btn btn-primary">
+            <i class="fas fa-redo"></i> New Prediction
+        </a>
+        <a href="{% url 'dashboard' %}" class="btn btn-outline">
+            <i class="fas fa-home"></i> Dashboard
+        </a>
+    </div>
+
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+const shapData   = {{ shap_data|safe }};
+const whatifBMI  = {{ whatif_bmi|safe }};
+const whatifAge  = {{ whatif_age|safe }};
+const riskPct    = {{ risk_percent|floatformat:1 }};
+const currentBMI = {{ record.BMI }};
+const currentAge = {{ record.Age }};
+
+const FEATURE_LABELS = {
+    HighBP:'High Blood Pressure', HighChol:'High Cholesterol',
+    CholCheck:'Cholesterol Check', BMI:'BMI', Smoker:'Smoker',
+    Stroke:'Stroke', HeartDiseaseorAttack:'Heart Disease',
+    PhysActivity:'Physical Activity', Fruits:'Fruits Daily',
+    Veggies:'Veggies Daily', HvyAlcoholConsump:'Heavy Alcohol',
+    AnyHealthcare:'Healthcare Coverage', NoDocbcCost:'Avoided Doctor',
+    GenHlth:'General Health', MentHlth:'Mental Health Days',
+    PhysHlth:'Physical Health Days', DiffWalk:'Difficulty Walking',
+    Sex:'Sex', Age:'Age Category', Education:'Education', Income:'Income'
+};
+
+// ── Animate risk bar ──────────────────────────────────────────
+setTimeout(() => {
+    document.getElementById('risk-bar').style.width = riskPct + '%';
+}, 300);
+
+// ── Gauge chart ───────────────────────────────────────────────
+const gaugeCtx = document.getElementById('gaugeChart').getContext('2d');
+const riskColor = riskPct >= 65 ? '#f72585' : riskPct >= 35 ? '#ffd60a' : '#06ffa5';
+new Chart(gaugeCtx, {
+    type: 'doughnut',
+    data: {
+        datasets: [{
+            data: [riskPct, 100 - riskPct],
+            backgroundColor: [riskColor, 'rgba(255,255,255,0.06)'],
+            borderWidth: 0,
+            circumference: 270,
+            rotation: 225,
+        }]
+    },
+    options: {
+        cutout: '75%',
+        plugins: { legend: { display: false }, tooltip: { enabled: false } },
+        animation: { duration: 1200, easing: 'easeOutQuart' }
+    },
+    plugins: [{
+        id: 'centerText',
+        afterDraw(chart) {
+            const { ctx, chartArea: { width, height, left, top } } = chart;
+            ctx.save();
+            ctx.font = 'bold 2rem Inter, sans-serif';
+            ctx.fillStyle = riskColor;
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            ctx.fillText(riskPct.toFixed(1) + '%', left + width/2, top + height/2);
+            ctx.restore();
+        }
+    }]
+});
+
+// ── SHAP bars ─────────────────────────────────────────────────
+const shapContainer = document.getElementById('shap-bars');
+const maxVal = Math.max(...shapData.map(d => Math.abs(d[1])));
+
+shapData.slice(0, 12).forEach(([feature, val], i) => {
+    const pct  = Math.abs(val) / maxVal * 100;
+    const pos  = val > 0;
+    const label = FEATURE_LABELS[feature] || feature;
+    const color = pos ? 'var(--hot-pink)' : 'var(--electric-blue)';
+
+    const row = document.createElement('div');
+    row.style.cssText = 'display:grid;grid-template-columns:180px 1fr 70px;align-items:center;gap:0.8rem;animation:fadeInUp 0.4s ease forwards;opacity:0;';
+    row.style.animationDelay = (i * 0.05) + 's';
+    row.innerHTML = `
+        <div style="font-size:0.82rem;color:var(--text-secondary);text-align:right;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;" title="${label}">${label}</div>
+        <div style="background:rgba(255,255,255,0.05);border-radius:4px;height:22px;overflow:hidden;">
+            <div class="${pos ? 'shap-bar-pos' : 'shap-bar-neg'}" style="width:0%;transition:width 0.8s ease ${i*0.05}s;" data-width="${pct}"></div>
+        </div>
+        <div style="font-size:0.8rem;font-weight:700;color:${color};">${pos?'+':''}${val.toFixed(4)}</div>
+    `;
+    shapContainer.appendChild(row);
+});
+
+// Animate SHAP bars after render
+setTimeout(() => {
+    document.querySelectorAll('[data-width]').forEach(el => {
+        el.style.width = el.dataset.width + '%';
+    });
+}, 100);
+
+// ── Feature Table ─────────────────────────────────────────────
+const tbody = document.getElementById('feature-table');
+const shapMap = Object.fromEntries(shapData);
+const featureValues = {
+    HighBP: {{ record.HighBP }}, HighChol: {{ record.HighChol }},
+    CholCheck: {{ record.CholCheck }}, BMI: {{ record.BMI }},
+    Smoker: {{ record.Smoker }}, Stroke: {{ record.Stroke }},
+    HeartDiseaseorAttack: {{ record.HeartDiseaseorAttack }},
+    PhysActivity: {{ record.PhysActivity }}, Fruits: {{ record.Fruits }},
+    Veggies: {{ record.Veggies }}, HvyAlcoholConsump: {{ record.HvyAlcoholConsump }},
+    AnyHealthcare: {{ record.AnyHealthcare }}, NoDocbcCost: {{ record.NoDocbcCost }},
+    GenHlth: {{ record.GenHlth }}, MentHlth: {{ record.MentHlth }},
+    PhysHlth: {{ record.PhysHlth }}, DiffWalk: {{ record.DiffWalk }},
+    Sex: {{ record.Sex }}, Age: {{ record.Age }},
+    Education: {{ record.Education }}, Income: {{ record.Income }}
+};
+
+Object.entries(featureValues).forEach(([f, v]) => {
+    const shap  = shapMap[f] || 0;
+    const pos   = shap > 0;
+    const color = shap > 0.01 ? 'var(--hot-pink)' : shap < -0.01 ? 'var(--electric-blue)' : 'var(--text-secondary)';
+    const tr = document.createElement('tr');
+    tr.innerHTML = `
+        <td style="font-weight:500;">${FEATURE_LABELS[f] || f}</td>
+        <td style="color:var(--electric-blue);font-weight:600;">${v}</td>
+        <td style="color:${color};font-weight:600;">${shap > 0 ? '+' : ''}${shap.toFixed(4)}</td>
+        <td>${shap > 0.01 ? '<span style="color:var(--hot-pink);">↑ Increases Risk</span>' : shap < -0.01 ? '<span style="color:var(--bright-green);">↓ Decreases Risk</span>' : '<span style="color:var(--text-secondary);">~ Neutral</span>'}</td>
+    `;
+    tbody.appendChild(tr);
+});
+
+// ── What-If Charts ────────────────────────────────────────────
+function makeWhatIfChart(canvasId, data, currentVal, label, color) {
+    const ctx = document.getElementById(canvasId).getContext('2d');
+    const labels = data.results.map(d => d.x);
+    const values = data.results.map(d => d.y);
+
+    // Find closest point to current value
+    const closestIdx = labels.reduce((best, x, i) =>
+        Math.abs(x - currentVal) < Math.abs(labels[best] - currentVal) ? i : best, 0);
+
+    const pointColors = labels.map((_, i) => i === closestIdx ? '#f72585' : color);
+    const pointSizes  = labels.map((_, i) => i === closestIdx ? 10 : 4);
+
+    new Chart(ctx, {
+        type: 'line',
+        data: {
+            labels,
+            datasets: [{
+                label: 'Risk %',
+                data: values,
+                borderColor: color,
+                backgroundColor: color + '18',
+                fill: true,
+                tension: 0.4,
+                pointBackgroundColor: pointColors,
+                pointRadius: pointSizes,
+                pointHoverRadius: 8,
+                borderWidth: 2.5,
+            }]
+        },
+        options: {
+            responsive: true,
+            plugins: {
+                legend: { display: false },
+                tooltip: {
+                    backgroundColor: '#0d0d2b',
+                    borderColor: color,
+                    borderWidth: 1,
+                    callbacks: {
+                        label: ctx => `Risk: ${ctx.parsed.y.toFixed(1)}%`
+                    }
+                }
+            },
+            scales: {
+                x: {
+                    grid: { color: 'rgba(255,255,255,0.04)' },
+                    ticks: { color: '#a0aec0', font: { size: 11 } },
+                    title: { display: true, text: label, color: '#a0aec0' }
+                },
+                y: {
+                    grid: { color: 'rgba(255,255,255,0.04)' },
+                    ticks: { color: '#a0aec0', callback: v => v + '%' },
+                    min: 0, max: 100,
+                    title: { display: true, text: 'Diabetes Risk %', color: '#a0aec0' }
+                }
+            },
+            animation: { duration: 1000, easing: 'easeOutQuart' }
+        }
+    });
+}
+
+makeWhatIfChart('bmiChart', whatifBMI, currentBMI, 'BMI', '#00d4ff');
+makeWhatIfChart('ageChart', whatifAge, currentAge, 'Age Category', '#8b5cf6');
+
+// ── Tab switching ─────────────────────────────────────────────
+function switchTab(name) {
+    document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+    document.querySelectorAll('.tab-content').forEach(c => c.classList.remove('active'));
+    document.getElementById('tab-' + name).classList.add('active');
+    event.target.classList.add('active');
+}
+</script>
+{% endblock %}

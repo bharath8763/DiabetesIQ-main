@@ -1,0 +1,103 @@
+{% extends 'base.html' %}
+{% block title %}DiabetIQ — AI Diabetes Risk Prediction{% endblock %}
+{% block content %}
+<div style="min-height:100vh;">
+
+    <!-- Hero -->
+    <div style="text-align:center; padding:5rem 2rem 3rem; position:relative;">
+        <div style="position:absolute;top:0;left:0;right:0;bottom:0;overflow:hidden;pointer-events:none;">
+            <div style="position:absolute;top:20%;left:10%;width:300px;height:300px;background:radial-gradient(circle,rgba(0,212,255,0.1),transparent);border-radius:50%;animation:pulse-glow 3s ease-in-out infinite;"></div>
+            <div style="position:absolute;top:30%;right:10%;width:250px;height:250px;background:radial-gradient(circle,rgba(139,92,246,0.1),transparent);border-radius:50%;animation:pulse-glow 4s ease-in-out infinite;"></div>
+        </div>
+
+        <div style="display:inline-block;background:rgba(0,212,255,0.1);border:1px solid rgba(0,212,255,0.3);border-radius:20px;padding:0.4rem 1.2rem;font-size:0.85rem;color:var(--electric-blue);font-weight:600;margin-bottom:1.5rem;">
+            ⚡ Powered by 6 ML Models + SHAP Explainability
+        </div>
+
+        <h1 style="font-size:clamp(2.5rem,6vw,4.5rem);font-weight:900;line-height:1.1;margin-bottom:1.5rem;">
+            <span style="background:linear-gradient(135deg,#fff,var(--electric-blue));-webkit-background-clip:text;-webkit-text-fill-color:transparent;">Predict Diabetes Risk</span><br/>
+            <span style="background:linear-gradient(135deg,var(--vivid-purple),var(--hot-pink));-webkit-background-clip:text;-webkit-text-fill-color:transparent;">Before It's Too Late</span>
+        </h1>
+
+        <p style="font-size:1.15rem;color:var(--text-secondary);max-width:600px;margin:0 auto 2.5rem;line-height:1.7;">
+            DiabetIQ uses explainable AI to not just predict your diabetes risk — but show you <strong style="color:white;">exactly why</strong> and what you can do about it.
+        </p>
+
+        <div style="display:flex;gap:1rem;justify-content:center;flex-wrap:wrap;">
+            <a href="{% url 'register' %}" class="btn btn-primary" style="font-size:1rem;padding:0.9rem 2.5rem;">
+                <i class="fas fa-rocket"></i> Get Started Free
+            </a>
+            <a href="{% url 'login' %}" class="btn btn-outline" style="font-size:1rem;padding:0.9rem 2.5rem;">
+                <i class="fas fa-sign-in-alt"></i> Login
+            </a>
+        </div>
+    </div>
+
+    <!-- Stats bar -->
+    <div style="background:var(--bg-card);border-top:1px solid var(--border);border-bottom:1px solid var(--border);padding:1.5rem 2rem;">
+        <div style="max-width:900px;margin:0 auto;display:grid;grid-template-columns:repeat(4,1fr);gap:1rem;text-align:center;">
+            <div>
+                <div style="font-size:1.8rem;font-weight:800;color:var(--electric-blue);">70,692</div>
+                <div style="font-size:0.8rem;color:var(--text-secondary);">Training Samples</div>
+            </div>
+            <div>
+                <div style="font-size:1.8rem;font-weight:800;color:var(--vivid-purple);">6</div>
+                <div style="font-size:0.8rem;color:var(--text-secondary);">ML Models</div>
+            </div>
+            <div>
+                <div style="font-size:1.8rem;font-weight:800;color:var(--bright-green);">21</div>
+                <div style="font-size:0.8rem;color:var(--text-secondary);">Health Features</div>
+            </div>
+            <div>
+                <div style="font-size:1.8rem;font-weight:800;color:var(--hot-pink);">83.2%</div>
+                <div style="font-size:0.8rem;color:var(--text-secondary);">Best AUC Score</div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Features -->
+    <div class="container" style="padding-top:3rem;">
+        <h2 style="text-align:center;font-size:1.8rem;font-weight:800;margin-bottom:0.5rem;">Why DiabetIQ?</h2>
+        <p style="text-align:center;color:var(--text-secondary);margin-bottom:3rem;">Not just a black box — a fully explainable AI system</p>
+
+        <div class="grid-3" style="gap:1.5rem;">
+            <div class="card card-glow-blue" style="text-align:center;padding:2rem;">
+                <div style="font-size:2.5rem;margin-bottom:1rem;">🧬</div>
+                <h3 style="font-weight:700;margin-bottom:0.7rem;">SHAP Explainability</h3>
+                <p style="color:var(--text-secondary);font-size:0.9rem;line-height:1.6;">See exactly which features pushed your risk up or down with interactive waterfall plots.</p>
+            </div>
+            <div class="card card-glow-purple" style="text-align:center;padding:2rem;">
+                <div style="font-size:2.5rem;margin-bottom:1rem;">🔬</div>
+                <h3 style="font-weight:700;margin-bottom:0.7rem;">What-If Simulator</h3>
+                <p style="color:var(--text-secondary);font-size:0.9rem;line-height:1.6;">See how changing your BMI, age, or blood pressure affects your predicted risk in real time.</p>
+            </div>
+            <div class="card card-glow-pink" style="text-align:center;padding:2rem;">
+                <div style="font-size:2.5rem;margin-bottom:1rem;">📊</div>
+                <h3 style="font-weight:700;margin-bottom:0.7rem;">Model Comparison</h3>
+                <p style="color:var(--text-secondary);font-size:0.9rem;line-height:1.6;">Compare predictions across 6 ML models simultaneously. See consensus and disagreement.</p>
+            </div>
+            <div class="card card-glow-green" style="text-align:center;padding:2rem;">
+                <div style="font-size:2.5rem;margin-bottom:1rem;">👨‍⚕️</div>
+                <h3 style="font-weight:700;margin-bottom:0.7rem;">Doctor Dashboard</h3>
+                <p style="color:var(--text-secondary);font-size:0.9rem;line-height:1.6;">Doctors can manage multiple patients and track risk progression over time.</p>
+            </div>
+            <div class="card" style="text-align:center;padding:2rem;">
+                <div style="font-size:2.5rem;margin-bottom:1rem;">📈</div>
+                <h3 style="font-weight:700;margin-bottom:0.7rem;">Risk Timeline</h3>
+                <p style="color:var(--text-secondary);font-size:0.9rem;line-height:1.6;">Track how a patient's diabetes risk changes across multiple visits over time.</p>
+            </div>
+            <div class="card" style="text-align:center;padding:2rem;">
+                <div style="font-size:2.5rem;margin-bottom:1rem;">💡</div>
+                <h3 style="font-weight:700;margin-bottom:0.7rem;">Personalized Advice</h3>
+                <p style="color:var(--text-secondary);font-size:0.9rem;line-height:1.6;">Get actionable health recommendations tailored to your specific risk factors.</p>
+            </div>
+        </div>
+
+        <div style="text-align:center;margin-top:3rem;padding-bottom:3rem;">
+            <a href="{% url 'register' %}" class="btn btn-primary" style="font-size:1rem;padding:1rem 3rem;">
+                <i class="fas fa-brain"></i> Start Your Risk Assessment
+            </a>
+        </div>
+    </div>
+</div>
+{% endblock %}

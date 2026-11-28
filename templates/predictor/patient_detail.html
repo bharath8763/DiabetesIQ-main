@@ -1,0 +1,186 @@
+{% extends 'base.html' %}
+{% block title %}{{ patient.name }} — DiabetIQ{% endblock %}
+
+{% block content %}
+<div class="container">
+
+    <div style="padding:2rem 0 1.5rem; display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:1rem;">
+        <div>
+            <h1 class="page-title">👤 {{ patient.name }}</h1>
+            <p class="page-subtitle">
+                {{ patient.get_sex_display }} ·
+                {{ predictions.count }} prediction{{ predictions.count|pluralize }} ·
+                Patient since {{ patient.created_at|date:"d M Y" }}
+            </p>
+        </div>
+        <div style="display:flex;gap:0.8rem;">
+            <a href="{% url 'patient_list' %}" class="btn btn-outline">
+                <i class="fas fa-arrow-left"></i> All Patients
+            </a>
+            <a href="{% url 'predict' %}" class="btn btn-primary">
+                <i class="fas fa-plus"></i> New Prediction
+            </a>
+        </div>
+    </div>
+
+    <div class="grid-2" style="margin-bottom:1.5rem;">
+
+        <!-- Latest Risk -->
+        <div class="card card-glow-{% if latest.risk_category == 'High' %}pink{% elif latest.risk_category == 'Medium' %}blue{% else %}green{% endif %}" style="padding:2rem;">
+            <div style="font-size:0.85rem;color:var(--text-secondary);margin-bottom:1rem;">Latest Risk Assessment</div>
+            {% if latest %}
+            <div style="font-size:3.5rem;font-weight:900;
+                color:{% if latest.risk_category == 'High' %}var(--hot-pink){% elif latest.risk_category == 'Medium' %}var(--yellow){% else %}var(--bright-green){% endif %};">
+                {{ latest.risk_score|floatformat:2 }}
+            </div>
+            <span class="risk-badge risk-{{ latest.risk_category }}" style="font-size:0.9rem;">{{ latest.risk_category }} Risk</span>
+            <div style="margin-top:1rem;font-size:0.82rem;color:var(--text-secondary);">
+                {{ latest.created_at|date:"d M Y" }} · {{ latest.get_model_used_display }}
+            </div>
+            <a href="{% url 'result' latest.id %}" class="btn btn-outline" style="margin-top:1rem;width:100%;justify-content:center;">
+                <i class="fas fa-chart-bar"></i> View Full Analysis
+            </a>
+            {% else %}
+            <div style="color:var(--text-secondary);">No predictions yet.</div>
+            {% endif %}
+        </div>
+
+        <!-- Risk Timeline Chart -->
+        <div class="card card-glow-blue">
+            <div class="section-title"><i class="fas fa-chart-line"></i> Risk Timeline</div>
+            {% if predictions.count > 1 %}
+            <canvas id="timelineChart" height="150"></canvas>
+            {% else %}
+            <div style="text-align:center;padding:2rem;color:var(--text-secondary);">
+                <i class="fas fa-chart-line" style="font-size:2rem;display:block;margin-bottom:0.5rem;color:var(--electric-blue);"></i>
+                Run more predictions to see the risk timeline.
+            </div>
+            {% endif %}
+        </div>
+
+    </div>
+
+    <!-- Prediction History -->
+    <div class="card">
+        <div class="section-title"><i class="fas fa-history"></i> Full Prediction History</div>
+        {% if predictions %}
+        <div style="overflow-x:auto;">
+            <table class="table">
+                <thead>
+                    <tr>
+                        <th>Date</th>
+                        <th>Model</th>
+                        <th>Risk Score</th>
+                        <th>Category</th>
+                        <th>Prediction</th>
+                        <th>Top Factor</th>
+                        <th></th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for pred in predictions %}
+                    <tr>
+                        <td style="color:var(--text-secondary);white-space:nowrap;">{{ pred.created_at|date:"d M Y, H:i" }}</td>
+                        <td style="font-size:0.85rem;">{{ pred.get_model_used_display }}</td>
+                        <td>
+                            <span style="font-weight:700;
+                                color:{% if pred.risk_category == 'High' %}var(--hot-pink){% elif pred.risk_category == 'Medium' %}var(--yellow){% else %}var(--bright-green){% endif %};">
+                                {{ pred.risk_score|floatformat:2 }}
+                            </span>
+                        </td>
+                        <td><span class="risk-badge risk-{{ pred.risk_category }}">{{ pred.risk_category }}</span></td>
+                        <td style="font-weight:600;color:{% if pred.prediction == 1 %}var(--hot-pink){% else %}var(--bright-green){% endif %};">
+                            {% if pred.prediction == 1 %}⚠️ Diabetic{% else %}✅ Safe{% endif %}
+                        </td>
+                        <td style="font-size:0.82rem;color:var(--text-secondary);">
+                            {% if pred.shap_values_json %}
+                                {{ pred.shap_values_json|slice:":30" }}...
+                            {% endif %}
+                        </td>
+                        <td>
+                            <div style="display:flex;gap:0.4rem;">
+                                <a href="{% url 'result' pred.id %}" class="btn btn-outline" style="padding:0.3rem 0.8rem;font-size:0.8rem;">
+                                    <i class="fas fa-eye"></i>
+                                </a>
+                                <a href="{% url 'compare' pred.id %}" class="btn btn-outline" style="padding:0.3rem 0.8rem;font-size:0.8rem;">
+                                    <i class="fas fa-balance-scale"></i>
+                                </a>
+                            </div>
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        {% else %}
+        <div style="text-align:center;padding:3rem;color:var(--text-secondary);">
+            <i class="fas fa-flask" style="font-size:3rem;display:block;margin-bottom:1rem;color:var(--electric-blue);"></i>
+            No predictions yet for this patient.
+            <br/>
+            <a href="{% url 'predict' %}" class="btn btn-primary" style="margin-top:1rem;">
+                <i class="fas fa-plus"></i> Run First Prediction
+            </a>
+        </div>
+        {% endif %}
+    </div>
+
+    <div style="padding-bottom:3rem;"></div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+const timelineData = {{ timeline|safe }};
+
+if (timelineData.length > 1) {
+    const ctx = document.getElementById('timelineChart').getContext('2d');
+    const scores = timelineData.map(d => d.score);
+    const colors = timelineData.map(d =>
+        d.score >= 65 ? '#f72585' : d.score >= 35 ? '#ffd60a' : '#06ffa5'
+    );
+
+    new Chart(ctx, {
+        type: 'line',
+        data: {
+            labels: timelineData.map(d => d.date),
+            datasets: [{
+                label: 'Risk %',
+                data: scores,
+                borderColor: '#00d4ff',
+                backgroundColor: 'rgba(0,212,255,0.08)',
+                fill: true,
+                tension: 0.4,
+                pointBackgroundColor: colors,
+                pointRadius: 7,
+                pointHoverRadius: 10,
+                borderWidth: 2.5,
+            }]
+        },
+        options: {
+            responsive: true,
+            plugins: {
+                legend: { display: false },
+                tooltip: {
+                    backgroundColor: '#0d0d2b',
+                    borderColor: '#00d4ff',
+                    borderWidth: 1,
+                    callbacks: { label: ctx => `Risk: ${ctx.parsed.y.toFixed(1)}%` }
+                }
+            },
+            scales: {
+                x: {
+                    grid: { color: 'rgba(255,255,255,0.04)' },
+                    ticks: { color: '#a0aec0', font: { size: 11 } }
+                },
+                y: {
+                    grid: { color: 'rgba(255,255,255,0.04)' },
+                    ticks: { color: '#a0aec0', callback: v => v + '%' },
+                    min: 0, max: 100
+                }
+            },
+            animation: { duration: 1000, easing: 'easeOutQuart' }
+        }
+    });
+}
+</script>
+{% endblock %}
